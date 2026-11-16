@@ -68,6 +68,25 @@ export default function ReportsClient({
 
   const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
+  const formattedMonthName = useMemo(() => {
+    const monthNames = [
+      "January",
+      "February",
+      "March",
+      "April",
+      "May",
+      "June",
+      "July",
+      "August",
+      "September",
+      "October",
+      "November",
+      "December",
+    ];
+    const name = monthNames[month - 1] ?? "";
+    return `${name} ${year}`;
+  }, [year, month]);
+
   // Is a specific day in the past or today? (for determining absent vs just future)
   const todayDate = Temporal.Now.plainDateISO();
   const getIsPastOrToday = (day: number) => {
@@ -96,7 +115,7 @@ export default function ReportsClient({
               Overall Report
             </h1>
             <span className="hidden print:inline-block text-xs font-semibold text-gray-700 bg-gray-100 px-2 py-0.5 rounded border border-gray-300">
-              {Temporal.PlainYearMonth.from({ year, month }).toLocaleString("en-US", { month: "long", year: "numeric" })} &bull; {activeTab === "EMPLOYEE" ? "Regular Staff" : "Cleaning Staff"}
+              {formattedMonthName} &bull; {activeTab === "EMPLOYEE" ? "Regular Staff" : "Cleaning Staff"}
             </span>
           </div>
           <p className="mt-1 text-sm sm:text-base text-gray-500 print:hidden">
