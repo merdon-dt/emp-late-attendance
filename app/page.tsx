@@ -59,6 +59,12 @@ export default async function DashboardPage() {
     }
   }
 
+  lateRecords.sort((a, b) =>
+    (a.emp?.name || "").localeCompare(b.emp?.name || "", undefined, {
+      sensitivity: "base",
+    }),
+  );
+
   const onTimeToday = activeRegular.length - lateToday;
 
   const activeCleaners = activeEmployees.filter(
@@ -285,6 +291,11 @@ export default async function DashboardPage() {
                   ) : (
                     employees
                       .filter((e) => e.type === "CLEANER" && e.isActive)
+                      .sort((a, b) =>
+                        a.name.localeCompare(b.name, undefined, {
+                          sensitivity: "base",
+                        }),
+                      )
                       .map((emp) => {
                         const record = cleaningRecords.find(
                           (r) => r.employeeId === emp.id,

@@ -3,7 +3,10 @@
 import { db } from "@/lib/db";
 
 export async function getEmployees() {
-  return db.orm.public.Employee.all();
+  const employees = await db.orm.public.Employee.all();
+  return employees.sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+  );
 }
 
 export async function createEmployee(data: {

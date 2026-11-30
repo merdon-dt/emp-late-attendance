@@ -100,7 +100,13 @@ export async function getAttendanceHistory() {
         employeeName: emp?.name || "Unknown",
       };
     })
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        a.employeeName.localeCompare(b.employeeName, undefined, {
+          sensitivity: "base",
+        }),
+    );
 }
 
 export async function updateAttendanceTimes(
@@ -123,9 +129,82 @@ export async function updateAttendanceTimes(
     id: updated?.id,
     employeeId: updated?.employeeId,
     date: updated?.date.toString(),
-    checkIn: updated?.checkIn ? updated?.checkIn.toString() : null,
-    checkOut: updated?.checkOut ? updated?.checkOut.toString() : null,
+    checkIn: updated?.checkIn ? updated.checkIn.toString() : null,
+    checkOut: updated?.checkOut ? updated.checkOut.toString() : null,
   };
+}
+
+export async function saveTodayAttendanceTime(
+  employeeId: string,
+  checkInTimeStr: string | null,
+  checkOutTimeStr: string | null,
+) {
+  const date = getTodayStart();
+
+  const existing = await db.orm.public.Attendance.where({
+    employeeId,
+    date,
+  }).all();
+
+  // If user clears both times, delete the record if it exists
+  if (!checkInTimeStr && !checkOutTimeStr) {
+    if (existing.length > 0) {
+      await db.orm.public.Attendance.where({ id: existing[0].id }).delete();
+    }
+    return {
+      id: null,
+      employeeId,
+      date: date.toString(),
+      checkIn: null,
+      checkOut: null,
+    };
+  }
+
+  const checkInInstant = checkInTimeStr
+    ? date
+        .toZonedDateTime("Asia/Kolkata")
+        .withPlainTime(checkInTimeStr)
+        .toInstant()
+    : null;
+
+  const checkOutInstant = checkOutTimeStr
+    ? date
+        .toZonedDateTime("Asia/Kolkata")
+        .withPlainTime(checkOutTimeStr)
+        .toInstant()
+    : null;
+
+  if (existing.length > 0) {
+    const updated = await db.orm.public.Attendance.where({
+      id: existing[0].id,
+    }).update({
+      checkIn: checkInInstant,
+      checkOut: checkOutInstant,
+    });
+
+    return {
+      id: updated?.id ?? existing[0].id,
+      employeeId: updated?.employeeId ?? employeeId,
+      date: updated?.date.toString() ?? date.toString(),
+      checkIn: updated?.checkIn ? updated.checkIn.toString() : null,
+      checkOut: updated?.checkOut ? updated.checkOut.toString() : null,
+    };
+  } else {
+    const record = await db.orm.public.Attendance.create({
+      employeeId,
+      date,
+      checkIn: checkInInstant,
+      checkOut: checkOutInstant,
+    });
+
+    return {
+      id: record.id,
+      employeeId: record.employeeId,
+      date: record.date.toString(),
+      checkIn: record.checkIn ? record.checkIn.toString() : null,
+      checkOut: record.checkOut ? record.checkOut.toString() : null,
+    };
+  }
 }
 
 export async function addPastAttendance(

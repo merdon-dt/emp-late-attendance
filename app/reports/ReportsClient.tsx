@@ -68,6 +68,22 @@ export default function ReportsClient({
 
   const daysArray = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
+  const daysInfo = useMemo(() => {
+    const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    return daysArray.map((day) => {
+      let dayName = "";
+      let isSunday = false;
+      try {
+        const d = Temporal.PlainDate.from({ year, month, day });
+        dayName = weekdays[d.dayOfWeek - 1] ?? "";
+        isSunday = d.dayOfWeek === 7;
+      } catch {
+        // ignore
+      }
+      return { day, dayName, isSunday };
+    });
+  }, [year, month, daysArray]);
+
   const formattedMonthName = useMemo(() => {
     const monthNames = [
       "January",
@@ -98,11 +114,23 @@ export default function ReportsClient({
     }
   };
 
-  const activeEmployees = employees.filter(
-    (e) => e.isActive && e.type !== "CLEANER",
+  const activeEmployees = useMemo(
+    () =>
+      employees
+        .filter((e) => e.isActive && e.type !== "CLEANER")
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+        ),
+    [employees],
   );
-  const activeCleaners = employees.filter(
-    (e) => e.isActive && e.type === "CLEANER",
+  const activeCleaners = useMemo(
+    () =>
+      employees
+        .filter((e) => e.isActive && e.type === "CLEANER")
+        .sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+        ),
+    [employees],
   );
   console.log({ activeEmployees, attendance });
 
@@ -214,12 +242,23 @@ export default function ReportsClient({
                     </th>
                   </>
                 )}
-                {daysArray.map((day) => (
+                {daysInfo.map(({ day, dayName, isSunday }) => (
                   <th
                     key={day}
-                    className="px-2 py-3 font-medium text-center min-w-[36px] border-r border-gray-100 print:border print:border-gray-300 print:min-w-0 print:w-auto print:px-0.5 print:py-1 print:text-[8px]"
+                    className={`px-1 py-2.5 font-medium text-center min-w-[36px] border-r border-gray-100 print:border print:border-gray-300 print:min-w-0 print:w-auto print:px-0.5 print:py-0.5 ${
+                      isSunday ? "bg-rose-50/50" : ""
+                    }`}
                   >
-                    {day}
+                    <div className="flex flex-col items-center justify-center leading-tight gap-0.5">
+                      <span className="font-bold text-gray-800 print:text-[8px]">{day}</span>
+                      <span
+                        className={`text-[9.5px] font-medium uppercase print:text-[6.5px] ${
+                          isSunday ? "text-rose-600 font-semibold" : "text-gray-400"
+                        }`}
+                      >
+                        {dayName}
+                      </span>
+                    </div>
                   </th>
                 ))}
               </tr>

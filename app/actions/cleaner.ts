@@ -114,7 +114,13 @@ export async function getCleanerHistory() {
         comment: r.comment ?? null,
       };
     })
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort(
+      (a, b) =>
+        b.date.localeCompare(a.date) ||
+        a.employeeName.localeCompare(b.employeeName, undefined, {
+          sensitivity: "base",
+        }),
+    );
 }
 
 export async function updateCleanerRecord(

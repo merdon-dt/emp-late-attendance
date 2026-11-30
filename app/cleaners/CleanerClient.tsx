@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   setCleanerDailyStatus,
   updateCleanerRecord,
@@ -65,6 +65,14 @@ export default function CleanerClient({
   const [data, setData] = useState(initialData);
   const [activeTab, setActiveTab] = useState<"TODAY" | "HISTORY">("TODAY");
   const [historyRecords, setHistoryRecords] = useState(initialHistory);
+
+  const sortedData = useMemo(
+    () =>
+      [...data].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+      ),
+    [data],
+  );
 
   const [editingHistoryId, setEditingHistoryId] = useState<string | null>(null);
   const [editState, setEditState] = useState({
@@ -327,7 +335,7 @@ export default function CleanerClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {data.length === 0 ? (
+                {sortedData.length === 0 ? (
                   <tr>
                     <td
                       colSpan={5}
@@ -337,7 +345,7 @@ export default function CleanerClient({
                     </td>
                   </tr>
                 ) : (
-                  data.map((emp) => {
+                  sortedData.map((emp) => {
                     const currentLeave = emp.record?.officeLeave
                       ? "OFFICE"
                       : emp.record?.grannyLeave
@@ -562,7 +570,7 @@ export default function CleanerClient({
                       }
                     >
                       <option value="">Select cleaner...</option>
-                      {data.map((emp) => (
+                      {sortedData.map((emp) => (
                         <option key={emp.id} value={emp.id}>
                           {emp.name}
                         </option>
@@ -674,16 +682,24 @@ export default function CleanerClient({
             )}
 
             {(() => {
-              const monthRecords = historyRecords.filter((r) => {
-                const matchesMonth = r.date.startsWith(selectedMonth);
-                if (!matchesMonth) return false;
-                if (!searchHistory) return true;
-                const q = searchHistory.toLowerCase();
-                return (
-                  r.employeeName.toLowerCase().includes(q) ||
-                  (r.comment && r.comment.toLowerCase().includes(q))
+              const monthRecords = historyRecords
+                .filter((r) => {
+                  const matchesMonth = r.date.startsWith(selectedMonth);
+                  if (!matchesMonth) return false;
+                  if (!searchHistory) return true;
+                  const q = searchHistory.toLowerCase();
+                  return (
+                    r.employeeName.toLowerCase().includes(q) ||
+                    (r.comment && r.comment.toLowerCase().includes(q))
+                  );
+                })
+                .sort(
+                  (a, b) =>
+                    b.date.localeCompare(a.date) ||
+                    a.employeeName.localeCompare(b.employeeName, undefined, {
+                      sensitivity: "base",
+                    }),
                 );
-              });
 
               const statsMap = new Map<
                 string,
@@ -713,7 +729,11 @@ export default function CleanerClient({
                   statsMap.set(r.employeeId, stat);
                 });
 
-              const statsArray = Array.from(statsMap.values());
+              const statsArray = Array.from(statsMap.values()).sort((a, b) =>
+                a.name.localeCompare(b.name, undefined, {
+                  sensitivity: "base",
+                }),
+              );
 
               return (
                 <>

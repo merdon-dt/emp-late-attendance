@@ -63,14 +63,18 @@ export default function EmployeeClient({
   const [confirmToggle, setConfirmToggle] = useState<Employee | null>(null);
 
   const filtered = useMemo(() => {
-    return employees.filter((emp) => {
-      if (search && !emp.name.toLowerCase().includes(search.toLowerCase()))
-        return false;
-      if (typeFilter !== "ALL" && emp.type !== typeFilter) return false;
-      if (statusFilter === "ACTIVE" && !emp.isActive) return false;
-      if (statusFilter === "INACTIVE" && emp.isActive) return false;
-      return true;
-    });
+    return employees
+      .filter((emp) => {
+        if (search && !emp.name.toLowerCase().includes(search.toLowerCase()))
+          return false;
+        if (typeFilter !== "ALL" && emp.type !== typeFilter) return false;
+        if (statusFilter === "ACTIVE" && !emp.isActive) return false;
+        if (statusFilter === "INACTIVE" && emp.isActive) return false;
+        return true;
+      })
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+      );
   }, [employees, search, typeFilter, statusFilter]);
 
   async function handleToggleStatus(emp: Employee) {

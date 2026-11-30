@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Temporal } from "temporal-polyfill";
-import { checkIn, checkOut } from "@/app/actions/attendance";
+import { checkIn, checkOut, saveTodayAttendanceTime } from "@/app/actions/attendance";
 import { toast } from "sonner";
 import {
   Calendar as CalendarIcon,
@@ -10,6 +10,10 @@ import {
   CheckCircle2,
   Search,
   Filter,
+  Edit2,
+  X,
+  Trash2,
+  Save,
 } from "lucide-react";
 import { ATTENDANCE_LATE_TIME } from "@/lib/date";
 
@@ -49,6 +53,33 @@ export default function AttendanceClient({
 }) {
   const [data, setData] = useState(initialData);
   const [activeTab, setActiveTab] = useState<"TODAY" | "HISTORY">("TODAY");
+
+  // State for Edit Time Modal
+  const [editingEmployee, setEditingEmployee] = useState<EmployeeWithAttendance | null>(null);
+  const [editCheckInTime, setEditCheckInTime] = useState("");
+  const [editCheckOutTime, setEditCheckOutTime] = useState("");
+  const [isSavingTime, setIsSavingTime] = useState(false);
+
+  // Sorted A-Z lists
+  const sortedData = useMemo(
+    () =>
+      [...data].sort((a, b) =>
+        a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+      ),
+    [data],
+  );
+
+  const sortedHistory = useMemo(
+    () =>
+      [...initialHistory].sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) ||
+          a.employeeName.localeCompare(b.employeeName, undefined, {
+            sensitivity: "base",
+          }),
+      ),
+    [initialHistory],
+  );
 
   // Status computation for Today
   const getStatus = (record: AttendanceRecord | null) => {
@@ -104,16 +135,16 @@ export default function AttendanceClient({
 
   const handleCheckIn = async (employeeId: string) => {
     try {
-      await checkIn(employeeId);
+      const result = await checkIn(employeeId);
       setData((prev) =>
         prev.map((emp) => {
           if (emp.id === employeeId) {
             return {
               ...emp,
               attendance: {
-                id: "temp-id",
+                id: result.id || "temp-id",
                 employeeId,
-                checkIn: Temporal.Now.instant().toString(),
+                checkIn: result.checkIn || Temporal.Now.instant().toString(),
                 checkOut: null,
               },
             };
@@ -121,9 +152,115 @@ export default function AttendanceClient({
           return emp;
         }),
       );
-      toast.success("Successfully checked in");
+      toast.success("Marked as late");
     } catch {
-      toast.error("Failed to check in");
+      toast.error("Failed to mark late");
+    }
+  };
+
+  const openEditModal = (emp: EmployeeWithAttendance) => {
+    setEditingEmployee(emp);
+    if (emp.attendance?.checkIn) {
+      try {
+        const timeStr = Temporal.Instant.from(emp.attendance.checkIn)
+          .toZonedDateTimeISO("Asia/Kolkata")
+          .toPlainTime()
+          .toString({ smallestUnit: "minute" })
+          .substring(0, 5);
+        setEditCheckInTime(timeStr);
+      } catch {
+        setEditCheckInTime("");
+      }
+    } else {
+      // Default to current time in Asia/Kolkata
+      const nowTimeStr = Temporal.Now.zonedDateTimeISO("Asia/Kolkata")
+        .toPlainTime()
+        .toString({ smallestUnit: "minute" })
+        .substring(0, 5);
+      setEditCheckInTime(nowTimeStr);
+    }
+
+    if (emp.attendance?.checkOut) {
+      try {
+        const timeStr = Temporal.Instant.from(emp.attendance.checkOut)
+          .toZonedDateTimeISO("Asia/Kolkata")
+          .toPlainTime()
+          .toString({ smallestUnit: "minute" })
+          .substring(0, 5);
+        setEditCheckOutTime(timeStr);
+      } catch {
+        setEditCheckOutTime("");
+      }
+    } else {
+      setEditCheckOutTime("");
+    }
+  };
+
+  const handleSaveEditTime = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEmployee) return;
+
+    setIsSavingTime(true);
+    try {
+      const result = await saveTodayAttendanceTime(
+        editingEmployee.id,
+        editCheckInTime || null,
+        editCheckOutTime || null,
+      );
+
+      setData((prev) =>
+        prev.map((emp) => {
+          if (emp.id === editingEmployee.id) {
+            return {
+              ...emp,
+              attendance: result.checkIn
+                ? {
+                    id: result.id || "temp-id",
+                    employeeId: editingEmployee.id,
+                    checkIn: result.checkIn,
+                    checkOut: result.checkOut,
+                  }
+                : null,
+            };
+          }
+          return emp;
+        }),
+      );
+
+      toast.success("Attendance time saved successfully");
+      setEditingEmployee(null);
+    } catch (err: unknown) {
+      console.error(err);
+      toast.error(err instanceof Error ? err.message : "Failed to save time");
+    } finally {
+      setIsSavingTime(false);
+    }
+  };
+
+  const handleResetAttendance = async () => {
+    if (!editingEmployee) return;
+    if (
+      !confirm(
+        `Are you sure you want to reset ${editingEmployee.name}'s attendance to "Assumed On Time"?`,
+      )
+    )
+      return;
+
+    setIsSavingTime(true);
+    try {
+      await saveTodayAttendanceTime(editingEmployee.id, null, null);
+      setData((prev) =>
+        prev.map((emp) =>
+          emp.id === editingEmployee.id ? { ...emp, attendance: null } : emp,
+        ),
+      );
+      toast.success("Attendance reset to Assumed On Time");
+      setEditingEmployee(null);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to reset attendance");
+    } finally {
+      setIsSavingTime(false);
     }
   };
 
@@ -287,7 +424,7 @@ export default function AttendanceClient({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
-                  {data.map((emp) => {
+                  {sortedData.map((emp) => {
                     const status = getStatus(emp.attendance);
                     return (
                       <tr
@@ -311,28 +448,38 @@ export default function AttendanceClient({
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right">
-                          {!emp.attendance?.checkIn && (
-                            <button
-                              onClick={() => handleCheckIn(emp.id)}
-                              className="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 shadow-sm transition-colors"
-                            >
-                              Check In
-                            </button>
-                          )}
-                          {emp.attendance?.checkIn &&
-                            !emp.attendance?.checkOut && (
+                          <div className="flex items-center justify-end gap-2">
+                            {!emp.attendance?.checkIn && (
                               <button
-                                onClick={() => handleCheckOut(emp.id)}
-                                className="inline-flex items-center rounded-md bg-white px-3 py-2 text-xs font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 shadow-sm transition-colors"
+                                onClick={() => handleCheckIn(emp.id)}
+                                className="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 shadow-sm transition-colors cursor-pointer"
                               >
-                                Check Out
+                                Late
                               </button>
                             )}
-                          {emp.attendance?.checkOut && (
-                            <span className="text-xs font-medium text-gray-400">
-                              —
-                            </span>
-                          )}
+                            {emp.attendance?.checkIn &&
+                              !emp.attendance?.checkOut && (
+                                <button
+                                  onClick={() => handleCheckOut(emp.id)}
+                                  className="inline-flex items-center rounded-md bg-white px-3 py-2 text-xs font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 shadow-sm transition-colors cursor-pointer"
+                                >
+                                  Check Out
+                                </button>
+                              )}
+                            {emp.attendance?.checkOut && (
+                              <span className="text-xs font-medium text-gray-400">
+                                Completed
+                              </span>
+                            )}
+                            <button
+                              onClick={() => openEditModal(emp)}
+                              className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 shadow-xs transition-colors cursor-pointer"
+                              title="Edit Time"
+                            >
+                              <Edit2 size={13} className="text-gray-500" />
+                              Edit Time
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -377,7 +524,7 @@ export default function AttendanceClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {initialHistory.length === 0 ? (
+                {sortedHistory.length === 0 ? (
                   <tr>
                     <td
                       colSpan={6}
@@ -387,7 +534,7 @@ export default function AttendanceClient({
                     </td>
                   </tr>
                 ) : (
-                  initialHistory.map((record) => {
+                  sortedHistory.map((record) => {
                     let status = {
                       label: "On Time",
                       color: "bg-blue-50 text-blue-700 ring-blue-600/20",
@@ -434,6 +581,150 @@ export default function AttendanceClient({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+      {editingEmployee && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-xs p-4 animate-in fade-in duration-200"
+          onClick={() => !isSavingTime && setEditingEmployee(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-gray-100 px-6 py-5 bg-gray-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600">
+                  <Clock size={20} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900">
+                    Edit Attendance Time
+                  </h3>
+                  <p className="text-xs font-medium text-gray-500">
+                    {editingEmployee.name} &bull; Today
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingEmployee(null)}
+                disabled={isSavingTime}
+                className="rounded-full p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <form onSubmit={handleSaveEditTime} className="p-6 space-y-5">
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-gray-600">
+                    Check In Time (Late)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditCheckInTime(
+                          Temporal.Now.zonedDateTimeISO("Asia/Kolkata")
+                            .toPlainTime()
+                            .toString({ smallestUnit: "minute" })
+                            .substring(0, 5),
+                        )
+                      }
+                      className="text-[11px] text-blue-600 hover:text-blue-800 font-medium px-1.5 py-0.5 rounded hover:bg-blue-50 transition-colors cursor-pointer"
+                    >
+                      Now
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditCheckInTime(ATTENDANCE_LATE_TIME)}
+                      className="text-[11px] text-amber-600 hover:text-amber-800 font-medium px-1.5 py-0.5 rounded hover:bg-amber-50 transition-colors cursor-pointer"
+                    >
+                      9:45 AM
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="time"
+                  value={editCheckInTime}
+                  onChange={(e) => setEditCheckInTime(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all bg-gray-50/50"
+                  required
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-semibold uppercase tracking-wider text-gray-600">
+                    Check Out Time (Optional)
+                  </label>
+                  <div className="flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setEditCheckOutTime("18:45")}
+                      className="text-[11px] text-blue-600 hover:text-blue-800 font-medium px-1.5 py-0.5 rounded hover:bg-blue-50 transition-colors cursor-pointer"
+                    >
+                      6:45 PM
+                    </button>
+                    {editCheckOutTime && (
+                      <button
+                        type="button"
+                        onClick={() => setEditCheckOutTime("")}
+                        className="text-[11px] text-gray-500 hover:text-gray-700 font-medium px-1.5 py-0.5 rounded hover:bg-gray-100 transition-colors cursor-pointer"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="time"
+                  value={editCheckOutTime}
+                  onChange={(e) => setEditCheckOutTime(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all bg-gray-50/50"
+                />
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-between pt-4 border-t border-gray-100 gap-2">
+                {editingEmployee.attendance?.checkIn ? (
+                  <button
+                    type="button"
+                    onClick={handleResetAttendance}
+                    disabled={isSavingTime}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-red-600 hover:text-red-700 px-2 py-1.5 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
+                  >
+                    <Trash2 size={14} />
+                    Reset to On Time
+                  </button>
+                ) : (
+                  <div />
+                )}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditingEmployee(null)}
+                    disabled={isSavingTime}
+                    className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingTime || !editCheckInTime}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50 shadow-sm cursor-pointer"
+                  >
+                    <Save size={14} />
+                    {isSavingTime ? "Saving..." : "Save Time"}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}
