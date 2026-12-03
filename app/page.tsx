@@ -1,3 +1,4 @@
+import { withDbRetry } from "@/lib/db";
 import { getEmployees } from "@/app/actions/employee";
 import { getTodayAttendance } from "@/app/actions/attendance";
 import { getTodayCleaningRecords } from "@/app/actions/cleaner";
@@ -15,11 +16,13 @@ import { ATTENDANCE_LATE_TIME } from "@/lib/date";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const [employees, attendance, cleaningRecords] = await Promise.all([
-    getEmployees(),
-    getTodayAttendance(),
-    getTodayCleaningRecords(),
-  ]);
+  const [employees, attendance, cleaningRecords] = await withDbRetry(() =>
+    Promise.all([
+      getEmployees(),
+      getTodayAttendance(),
+      getTodayCleaningRecords(),
+    ]),
+  );
 
   const activeEmployees = employees.filter((e) => e.isActive);
   const totalActive = activeEmployees.length;
@@ -27,12 +30,18 @@ export default async function DashboardPage() {
   const activeRegular = activeEmployees.filter((e) => e.type === "REGULAR");
 
   let lateToday = 0;
+  let absentToday = 0;
   let totalLateMinutesToday = 0;
 
   const lateRecords = [];
 
   for (const a of attendance) {
     if (!activeRegular.some((e) => e.id === a.employeeId)) continue;
+
+    if (a.isAbsent) {
+      absentToday++;
+      continue;
+    }
 
     if (a.checkIn) {
       const checkInZdt = Temporal.Instant.from(a.checkIn).toZonedDateTimeISO(
@@ -65,7 +74,7 @@ export default async function DashboardPage() {
     }),
   );
 
-  const onTimeToday = activeRegular.length - lateToday;
+  const onTimeToday = Math.max(0, activeRegular.length - lateToday - absentToday);
 
   const activeCleaners = activeEmployees.filter(
     (e) => e.type === "CLEANER",

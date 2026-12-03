@@ -1,6 +1,53 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import {
+  clampSugar,
+  normalizeDrink,
+  type PreferenceData,
+  type PreferenceInput,
+} from "@/lib/preference";
+
+async function requireSession() {
+  const session = await auth();
+  if (!session?.user) {
+    throw new Error("Unauthorized");
+  }
+}
+
+async function upsertPreferenceRow(
+  employeeId: string,
+  preference: PreferenceInput | null,
+): Promise<PreferenceData | null> {
+  if (preference === null) {
+    await db.orm.public.Preference.where({ employeeId }).delete();
+    return null;
+  }
+
+  const teaOrBlackCoffee = normalizeDrink(preference.teaOrBlackCoffee);
+  const sugar = clampSugar(preference.sugar, teaOrBlackCoffee);
+
+  const saved = await db.orm.public.Preference.upsert({
+    create: {
+      employeeId,
+      teaOrBlackCoffee,
+      sugar,
+    },
+    update: {
+      teaOrBlackCoffee,
+      sugar,
+    },
+    conflictOn: { employeeId },
+  });
+
+  return {
+    id: saved.id,
+    teaOrBlackCoffee: normalizeDrink(saved.teaOrBlackCoffee),
+    sugar: saved.sugar,
+  };
+}
 
 export async function getEmployees() {
   const employees = await db.orm.public.Employee.all();
@@ -9,11 +56,37 @@ export async function getEmployees() {
   );
 }
 
+export async function getEmployeesWithPreferences() {
+  const employees = await db.orm.public.Employee.include("preference").all();
+  return employees
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+    )
+    .map((emp) => ({
+      id: emp.id,
+      empId: emp.empId ?? null,
+      name: emp.name,
+      slug: emp.slug,
+      type: emp.type,
+      isActive: emp.isActive,
+      preference: emp.preference
+        ? {
+            id: emp.preference.id,
+            teaOrBlackCoffee: normalizeDrink(emp.preference.teaOrBlackCoffee),
+            sugar: emp.preference.sugar,
+          }
+        : null,
+    }));
+}
+
 export async function createEmployee(data: {
   empId: string;
   name: string;
   type: "REGULAR" | "CLEANER";
+  preference?: PreferenceInput | null;
 }) {
+  await requireSession();
+
   const name = data.name.trim();
   const empId = data.empId.trim();
 
@@ -43,6 +116,14 @@ export async function createEmployee(data: {
     throw new Error("Failed to create employee");
   }
 
+  let savedPreference: PreferenceData | null = null;
+  if (data.preference) {
+    savedPreference = await upsertPreferenceRow(emp.id, data.preference);
+  }
+
+  revalidatePath("/employees");
+  revalidatePath("/preferences");
+
   return {
     id: emp.id,
     empId: emp.empId ?? null,
@@ -50,6 +131,7 @@ export async function createEmployee(data: {
     slug: emp.slug,
     type: emp.type,
     isActive: emp.isActive,
+    preference: savedPreference,
   };
 }
 
@@ -59,8 +141,11 @@ export async function updateEmployee(
     empId: string;
     name: string;
     type: "REGULAR" | "CLEANER";
+    preference?: PreferenceInput | null;
   },
 ) {
+  await requireSession();
+
   const emp = await db.orm.public.Employee.where({ id }).update({
     empId: data.empId.trim(),
     name: data.name.trim(),
@@ -71,6 +156,25 @@ export async function updateEmployee(
     throw new Error("Employee not found or update failed");
   }
 
+  let savedPreference: PreferenceData | null = null;
+  if (data.preference !== undefined) {
+    savedPreference = await upsertPreferenceRow(id, data.preference);
+  } else {
+    const existingPref = await db.orm.public.Preference.where({
+      employeeId: id,
+    }).first();
+    savedPreference = existingPref
+      ? {
+          id: existingPref.id,
+          teaOrBlackCoffee: normalizeDrink(existingPref.teaOrBlackCoffee),
+          sugar: existingPref.sugar,
+        }
+      : null;
+  }
+
+  revalidatePath("/employees");
+  revalidatePath("/preferences");
+
   return {
     id: emp.id,
     empId: emp.empId ?? null,
@@ -78,10 +182,25 @@ export async function updateEmployee(
     slug: emp.slug,
     type: emp.type,
     isActive: emp.isActive,
+    preference: savedPreference,
   };
 }
 
+export async function upsertEmployeePreference(
+  employeeId: string,
+  preference: PreferenceInput | null,
+) {
+  await requireSession();
+
+  const savedPreference = await upsertPreferenceRow(employeeId, preference);
+  revalidatePath("/employees");
+  revalidatePath("/preferences");
+  return savedPreference;
+}
+
 export async function setEmployeeStatus(id: string, isActive: boolean) {
+  await requireSession();
+
   const emp = await db.orm.public.Employee.where({ id }).update({
     isActive,
   });
@@ -89,6 +208,9 @@ export async function setEmployeeStatus(id: string, isActive: boolean) {
   if (!emp) {
     throw new Error("Employee not found or status update failed");
   }
+
+  revalidatePath("/employees");
+  revalidatePath("/preferences");
 
   return {
     id: emp.id,
@@ -111,6 +233,7 @@ export async function getEmployeeReport(employeeId: string) {
       date: a.date.toString(),
       checkIn: a.checkIn ? a.checkIn.toString() : null,
       checkOut: a.checkOut ? a.checkOut.toString() : null,
+      isAbsent: a.isAbsent,
     })),
     cleaning: cleaning.map((c) => ({
       id: c.id,

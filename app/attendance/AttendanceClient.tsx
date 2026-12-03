@@ -2,7 +2,12 @@
 
 import { useState, useMemo } from "react";
 import { Temporal } from "temporal-polyfill";
-import { checkIn, checkOut, saveTodayAttendanceTime } from "@/app/actions/attendance";
+import {
+  checkIn,
+  checkOut,
+  saveTodayAttendanceTime,
+  setEmployeeAbsentStatus,
+} from "@/app/actions/attendance";
 import { toast } from "sonner";
 import {
   Calendar as CalendarIcon,
@@ -14,6 +19,8 @@ import {
   X,
   Trash2,
   Save,
+  UserX,
+  UserCheck,
 } from "lucide-react";
 import { ATTENDANCE_LATE_TIME } from "@/lib/date";
 
@@ -29,6 +36,7 @@ type AttendanceRecord = {
   employeeId: string;
   checkIn: string | null;
   checkOut: string | null;
+  isAbsent: boolean;
 };
 
 type EmployeeWithAttendance = Employee & {
@@ -42,6 +50,7 @@ type HistoryRecord = {
   date: string;
   checkIn: string | null;
   checkOut: string | null;
+  isAbsent?: boolean;
 };
 
 export default function AttendanceClient({
@@ -83,6 +92,12 @@ export default function AttendanceClient({
 
   // Status computation for Today
   const getStatus = (record: AttendanceRecord | null) => {
+    if (record?.isAbsent)
+      return {
+        label: "Absent",
+        color: "bg-red-50 text-red-700 ring-red-600/20",
+      };
+
     if (!record || !record.checkIn)
       return {
         label: "Assumed On Time",
@@ -146,6 +161,7 @@ export default function AttendanceClient({
                 employeeId,
                 checkIn: result.checkIn || Temporal.Now.instant().toString(),
                 checkOut: null,
+                isAbsent: false,
               },
             };
           }
@@ -219,6 +235,7 @@ export default function AttendanceClient({
                     employeeId: editingEmployee.id,
                     checkIn: result.checkIn,
                     checkOut: result.checkOut,
+                    isAbsent: false,
                   }
                 : null,
             };
@@ -300,7 +317,41 @@ export default function AttendanceClient({
       });
   };
 
+  const handleToggleAbsent = async (
+    emp: EmployeeWithAttendance,
+    makeAbsent: boolean,
+  ) => {
+    try {
+      const result = await setEmployeeAbsentStatus(emp.id, null, makeAbsent);
+      setData((prev) =>
+        prev.map((item) => {
+          if (item.id !== emp.id) return item;
+          return {
+            ...item,
+            attendance: result
+              ? {
+                  id: result.id,
+                  employeeId: emp.id,
+                  checkIn: result.checkIn,
+                  checkOut: result.checkOut,
+                  isAbsent: result.isAbsent,
+                }
+              : null,
+          };
+        }),
+      );
+      toast.success(
+        makeAbsent
+          ? `${emp.name} marked as Absent`
+          : `${emp.name} marked as Present`,
+      );
+    } catch {
+      toast.error("Failed to update absent status");
+    }
+  };
+
   const onTimeCount = data.filter((e) => {
+    if (e.attendance?.isAbsent) return false;
     if (!e.attendance?.checkIn) return true; // Assumed on time
     const checkInZdt = Temporal.Instant.from(
       e.attendance.checkIn,
@@ -312,7 +363,7 @@ export default function AttendanceClient({
   }).length;
 
   const lateCount = data.filter((e) => {
-    if (!e.attendance?.checkIn) return false;
+    if (e.attendance?.isAbsent || !e.attendance?.checkIn) return false;
     const checkInZdt = Temporal.Instant.from(
       e.attendance.checkIn,
     ).toZonedDateTimeISO("Asia/Kolkata");
@@ -321,7 +372,10 @@ export default function AttendanceClient({
     const lateMins = diffInMs > 0 ? Math.floor(diffInMs / 60000) : 0;
     return lateMins > 0;
   }).length;
-  const checkedOutCount = data.filter((e) => e.attendance?.checkOut).length;
+  const absentCount = data.filter((e) => e.attendance?.isAbsent).length;
+  const checkedOutCount = data.filter(
+    (e) => !e.attendance?.isAbsent && e.attendance?.checkOut,
+  ).length;
 
   return (
     <div className="p-4 sm:p-8 space-y-6">
@@ -364,7 +418,7 @@ export default function AttendanceClient({
 
       {activeTab === "TODAY" && (
         <div className="space-y-6">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
               <div className="flex items-center gap-2">
                 <CheckCircle2 size={16} className="text-gray-400" />
@@ -396,6 +450,17 @@ export default function AttendanceClient({
               </div>
               <p className="mt-2 text-3xl font-bold text-amber-600">
                 {lateCount}
+              </p>
+            </div>
+            <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+              <div className="flex items-center gap-2">
+                <UserX size={16} className="text-red-500" />
+                <h3 className="text-sm font-semibold text-gray-500">
+                  Absent
+                </h3>
+              </div>
+              <p className="mt-2 text-3xl font-bold text-red-600">
+                {absentCount}
               </p>
             </div>
             <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
@@ -449,29 +514,54 @@ export default function AttendanceClient({
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            {!emp.attendance?.checkIn && (
+                            {emp.attendance?.isAbsent ? (
                               <button
-                                onClick={() => handleCheckIn(emp.id)}
-                                className="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 shadow-sm transition-colors cursor-pointer"
+                                type="button"
+                                onClick={() => handleToggleAbsent(emp, false)}
+                                className="inline-flex items-center gap-1 rounded-md border border-green-200 bg-green-50 px-2.5 py-2 text-xs font-medium text-green-700 hover:bg-green-100 shadow-xs transition-colors cursor-pointer"
                               >
-                                Late
+                                <UserCheck size={13} />
+                                Mark Present
                               </button>
-                            )}
-                            {emp.attendance?.checkIn &&
-                              !emp.attendance?.checkOut && (
+                            ) : (
+                              <>
+                                {!emp.attendance?.checkIn && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCheckIn(emp.id)}
+                                    className="inline-flex items-center rounded-md bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 shadow-sm transition-colors cursor-pointer"
+                                  >
+                                    Late
+                                  </button>
+                                )}
+                                {emp.attendance?.checkIn &&
+                                  !emp.attendance?.checkOut && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCheckOut(emp.id)}
+                                      className="inline-flex items-center rounded-md bg-white px-3 py-2 text-xs font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 shadow-sm transition-colors cursor-pointer"
+                                    >
+                                      Check Out
+                                    </button>
+                                  )}
+                                {emp.attendance?.checkOut && (
+                                  <span className="text-xs font-medium text-gray-400">
+                                    Completed
+                                  </span>
+                                )}
                                 <button
-                                  onClick={() => handleCheckOut(emp.id)}
-                                  className="inline-flex items-center rounded-md bg-white px-3 py-2 text-xs font-medium text-gray-700 ring-1 ring-inset ring-gray-300 hover:bg-gray-50 shadow-sm transition-colors cursor-pointer"
+                                  type="button"
+                                  onClick={() => handleToggleAbsent(emp, true)}
+                                  className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50/70 px-2.5 py-2 text-xs font-medium text-red-700 hover:bg-red-100 shadow-xs transition-colors cursor-pointer"
+                                  title="Mark Absent"
                                 >
-                                  Check Out
+                                  <UserX size={13} />
+                                  Absent
                                 </button>
-                              )}
-                            {emp.attendance?.checkOut && (
-                              <span className="text-xs font-medium text-gray-400">
-                                Completed
-                              </span>
+                              </>
                             )}
                             <button
+                              type="button"
                               onClick={() => openEditModal(emp)}
                               className="inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-white px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50 hover:text-gray-900 shadow-xs transition-colors cursor-pointer"
                               title="Edit Time"
@@ -541,7 +631,12 @@ export default function AttendanceClient({
                     };
                     const lateDuration = getLateDuration(record.checkIn);
 
-                    if (lateDuration) {
+                    if (record.isAbsent) {
+                      status = {
+                        label: "Absent",
+                        color: "bg-red-50 text-red-700 ring-red-600/20",
+                      };
+                    } else if (lateDuration) {
                       status = {
                         label: "Late",
                         color: "bg-amber-50 text-amber-700 ring-amber-600/20",

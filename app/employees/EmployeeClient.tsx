@@ -1,8 +1,14 @@
 "use client";
 
 import { useState, useMemo } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { setEmployeeStatus } from "@/app/actions/employee";
+import {
+  formatSugarLabel,
+  getDrinkMeta,
+  type PreferenceData,
+} from "@/lib/preference";
 import { toast } from "sonner";
 import ConfirmModal from "@/components/ConfirmModal";
 import {
@@ -12,6 +18,7 @@ import {
   Activity,
   UserX,
   UserPlus,
+  Coffee,
 } from "lucide-react";
 import EmployeeModal from "./EmployeeModal";
 import ReportModal from "./ReportModal";
@@ -24,6 +31,7 @@ type Employee = {
   type: "REGULAR" | "CLEANER";
   isActive: boolean;
   createdAt?: Date;
+  preference?: PreferenceData | null;
 };
 
 export default function EmployeeClient({
@@ -49,6 +57,7 @@ export default function EmployeeClient({
     empId?: string | null;
     name: string;
     type: "REGULAR" | "CLEANER";
+    preference?: PreferenceData | null;
   } | null>(null);
 
   const reportingEmp = useMemo(() => {
@@ -105,16 +114,26 @@ export default function EmployeeClient({
           </p>
         </div>
 
-        <button
-          onClick={() => {
-            setEditingEmp(null);
-            setIsModalOpen(true);
-          }}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 shadow-sm transition-all focus:ring-2 focus:ring-blue-500/20"
-        >
-          <Plus size={18} />
-          Add Employee
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/preferences"
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 shadow-xs transition-all"
+          >
+            <Coffee size={17} className="text-amber-600" />
+            Tea / Coffee List
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingEmp(null);
+              setIsModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 shadow-sm transition-all focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+          >
+            <Plus size={18} />
+            Add Employee
+          </button>
+        </div>
       </div>
 
       <ConfirmModal
@@ -189,96 +208,136 @@ export default function EmployeeClient({
           </div>
         </div>
 
-        <div className="flex-1 overflow-x-auto">
+        <div
+          tabIndex={0}
+          role="region"
+          aria-label="Employees directory"
+          className="flex-1 overflow-x-auto"
+        >
           <table className="w-full text-left text-sm">
+            <caption className="sr-only">
+              Employee directory with beverage preferences and account status
+            </caption>
             <thead className="bg-gray-50/50 text-gray-500 border-b border-gray-100">
               <tr>
-                <th className="px-6 py-3 font-medium">Employee ID</th>
-                <th className="px-6 py-3 font-medium">Employee</th>
-                <th className="px-6 py-3 font-medium">Type</th>
-                <th className="px-6 py-3 font-medium">Status</th>
-                <th className="px-6 py-3 font-medium text-right">Actions</th>
+                <th scope="col" className="px-6 py-3 font-medium">Employee ID</th>
+                <th scope="col" className="px-6 py-3 font-medium">Employee</th>
+                <th scope="col" className="px-6 py-3 font-medium">Type</th>
+                <th scope="col" className="px-6 py-3 font-medium">Preference</th>
+                <th scope="col" className="px-6 py-3 font-medium">Status</th>
+                <th scope="col" className="px-6 py-3 font-medium text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {filtered.map((emp) => (
-                <tr
-                  key={emp.id}
-                  className="hover:bg-gray-50/50 transition-colors"
-                >
-                  <td className="px-6 py-4 font-medium text-gray-900">
-                    {emp.empId || "-"}
-                  </td>
-                  <td className="px-6 py-4 font-medium text-gray-900">
-                    {emp.name}
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
-                        emp.type === "REGULAR"
-                          ? "bg-blue-50 text-blue-700 ring-blue-600/20"
-                          : "bg-purple-50 text-purple-700 ring-purple-600/20"
-                      }`}
-                    >
-                      {emp.type}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4">
-                    <span
-                      className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
-                        emp.isActive
-                          ? "bg-green-50 text-green-700 ring-green-600/20"
-                          : "bg-gray-50 text-gray-600 ring-gray-500/10"
-                      }`}
-                    >
-                      {emp.isActive ? "Active" : "Inactive"}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        onClick={() => {
-                          router.push(`/employees/${emp.slug}`);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 transition-colors"
-                      >
-                        <Activity size={14} />
-                        Report
-                      </button>
-                      <button
-                        onClick={() => {
-                          setEditingEmp({
-                            id: emp.id,
-                            empId: emp.empId,
-                            name: emp.name,
-                            type: emp.type,
-                          });
-                          setIsModalOpen(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 transition-colors"
-                      >
-                        <Edit2 size={14} />
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => setConfirmToggle(emp)}
-                        className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                          emp.isActive
-                            ? "text-red-700 hover:bg-red-50"
-                            : "text-green-700 hover:bg-green-50"
+              {filtered.map((emp) => {
+                const drinkMeta = emp.preference
+                  ? getDrinkMeta(emp.preference.teaOrBlackCoffee)
+                  : null;
+
+                return (
+                  <tr
+                    key={emp.id}
+                    className="hover:bg-gray-50/50 transition-colors"
+                  >
+                    <td className="px-6 py-4 font-medium text-gray-900">
+                      {emp.empId || "-"}
+                    </td>
+                    <td className="px-6 py-4 font-medium text-gray-900">
+                      {emp.name}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span
+                        className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
+                          emp.type === "REGULAR"
+                            ? "bg-blue-50 text-blue-700 ring-blue-600/20"
+                            : "bg-purple-50 text-purple-700 ring-purple-600/20"
                         }`}
                       >
-                        {emp.isActive ? (
-                          <UserX size={14} />
-                        ) : (
-                          <UserPlus size={14} />
-                        )}
-                        {emp.isActive ? "Deactivate" : "Activate"}
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                        {emp.type}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      {emp.preference && drinkMeta ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${drinkMeta.badgeClass}`}
+                          >
+                            {drinkMeta.label}
+                          </span>
+                          {emp.preference.teaOrBlackCoffee !== "none" && (
+                            <span className="text-xs text-gray-500">
+                              {formatSugarLabel(emp.preference.sugar)}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-xs text-gray-400">Not set</span>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span
+                        className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ring-1 ring-inset ${
+                          emp.isActive
+                            ? "bg-green-50 text-green-700 ring-green-600/20"
+                            : "bg-gray-50 text-gray-600 ring-gray-500/10"
+                        }`}
+                      >
+                        {emp.isActive ? "Active" : "Inactive"}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            router.push(`/employees/${emp.slug}`);
+                          }}
+                          aria-label={`View report for ${emp.name}`}
+                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-50 transition-colors cursor-pointer"
+                        >
+                          <Activity size={14} />
+                          Report
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingEmp({
+                              id: emp.id,
+                              empId: emp.empId,
+                              name: emp.name,
+                              type: emp.type,
+                              preference: emp.preference ?? null,
+                            });
+                            setIsModalOpen(true);
+                          }}
+                          aria-label={`Edit ${emp.name}`}
+                          className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-50 transition-colors cursor-pointer"
+                        >
+                          <Edit2 size={14} />
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmToggle(emp)}
+                          aria-label={`${emp.isActive ? "Deactivate" : "Activate"} ${emp.name}`}
+                          className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                            emp.isActive
+                              ? "text-red-700 hover:bg-red-50"
+                              : "text-green-700 hover:bg-green-50"
+                          }`}
+                        >
+                          {emp.isActive ? (
+                            <UserX size={14} />
+                          ) : (
+                            <UserPlus size={14} />
+                          )}
+                          {emp.isActive ? "Deactivate" : "Activate"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {filtered.length === 0 && (

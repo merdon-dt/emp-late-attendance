@@ -30,6 +30,7 @@ type AttendanceItem = {
   date: string;
   checkIn: string | null;
   checkOut: string | null;
+  isAbsent?: boolean;
 };
 
 type CleaningItem = {
@@ -561,13 +562,19 @@ export default function ReportModal({
                                 )}
                               </div>
                               <div className="flex flex-wrap gap-2 self-start sm:self-auto w-full sm:w-auto mt-2 sm:mt-0">
-                                {isLate && (
+                                {record.isAbsent && (
+                                  <span className="inline-flex items-center gap-1 bg-red-50 text-red-700 text-xs font-semibold px-2.5 py-1 rounded-full border border-red-200/50 shadow-sm">
+                                    <XCircle size={12} />
+                                    Absent
+                                  </span>
+                                )}
+                                {isLate && !record.isAbsent && (
                                   <span className="inline-flex items-center gap-1 bg-amber-50 text-amber-700 text-xs font-semibold px-2.5 py-1 rounded-full border border-amber-200/50 shadow-sm">
                                     <AlertCircle size={12} />
                                     Late {dayLateMins}m
                                   </span>
                                 )}
-                                {!isLate && record.checkIn && (
+                                {!isLate && !record.isAbsent && record.checkIn && (
                                   <span className="inline-flex items-center gap-1 bg-green-50 text-green-700 text-xs font-semibold px-2.5 py-1 rounded-full border border-green-200/50 shadow-sm">
                                     <CheckCircle2 size={12} />
                                     On Time

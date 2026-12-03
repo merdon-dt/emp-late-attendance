@@ -1,15 +1,17 @@
-import { db } from "@/lib/db";
+import { db, withDbRetry } from "@/lib/db";
 import ReportsClient from "./ReportsClient";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function ReportsPage() {
-  const [employees, allAttendance, allCleaning] = await Promise.all([
-    db.orm.public.Employee.all(),
-    db.orm.public.Attendance.all(),
-    db.orm.public.CleaningRecord.all(),
-  ]);
+  const [employees, allAttendance, allCleaning] = await withDbRetry(() =>
+    Promise.all([
+      db.orm.public.Employee.all(),
+      db.orm.public.Attendance.all(),
+      db.orm.public.CleaningRecord.all(),
+    ]),
+  );
 
   // Pass strings to client for dates
   const serializedAttendance = allAttendance.map((a) => ({
@@ -18,6 +20,7 @@ export default async function ReportsPage() {
     date: a.date.toString(),
     checkIn: a.checkIn ? a.checkIn.toString() : "",
     checkOut: a.checkOut ? a.checkOut.toString() : null,
+    isAbsent: a.isAbsent ?? false,
   }));
 
   const serializedCleaning = allCleaning.map((c) => ({

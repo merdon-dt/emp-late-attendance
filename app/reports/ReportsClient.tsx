@@ -19,6 +19,7 @@ type Attendance = {
   date: string;
   checkIn: string;
   checkOut: string | null;
+  isAbsent?: boolean;
 };
 
 type Cleaning = {
@@ -289,7 +290,10 @@ export default function ReportsClient({
                       let display = "-";
                       let cellClass = "text-gray-300";
 
-                      if (record?.checkIn) {
+                      if (record?.isAbsent) {
+                        display = "A";
+                        cellClass = "bg-red-50 text-red-700 font-bold";
+                      } else if (record?.checkIn) {
                         try {
                           const zdtIn = Temporal.Instant.from(
                             record.checkIn,
@@ -480,6 +484,10 @@ export default function ReportsClient({
                 -
               </span>{" "}
               = Missing / No Record
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="w-3 h-3 bg-red-200 inline-block rounded-sm"></span>{" "}
+              A = Absent
             </span>
           </>
         ) : (

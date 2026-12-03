@@ -1,0 +1,128 @@
+[
+  {
+    "id": "dropDefault.Preference.sugar",
+    "label": "Drop default on \"Preference\".\"sugar\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sugar",
+        "table": "Preference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sugar\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Preference",
+          "sugar"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop default on \"sugar\"",
+        "sql": "ALTER TABLE \"public\".\"Preference\" ALTER COLUMN \"sugar\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sugar\" has no default",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Preference",
+          "sugar"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "dropDefault.Preference.teaOrBlackCoffee",
+    "label": "Drop default on \"Preference\".\"teaOrBlackCoffee\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "teaOrBlackCoffee",
+        "table": "Preference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"teaOrBlackCoffee\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Preference",
+          "teaOrBlackCoffee"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop default on \"teaOrBlackCoffee\"",
+        "sql": "ALTER TABLE \"public\".\"Preference\" ALTER COLUMN \"teaOrBlackCoffee\" DROP DEFAULT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"teaOrBlackCoffee\" has no default",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"column_default\" IS NULL)) AS \"result\"",
+        "params": [
+          "public",
+          "Preference",
+          "teaOrBlackCoffee"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Attendance.isAbsent",
+    "label": "Add column \"isAbsent\" to \"Attendance\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "isAbsent",
+        "table": "Attendance"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"isAbsent\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Attendance",
+          "isAbsent"
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"isAbsent\"",
+        "sql": "ALTER TABLE \"public\".\"Attendance\" ADD COLUMN \"isAbsent\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"isAbsent\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Attendance",
+          "isAbsent"
+        ]
+      }
+    ]
+  }
+]

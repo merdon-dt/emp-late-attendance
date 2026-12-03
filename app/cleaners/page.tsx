@@ -1,3 +1,4 @@
+import { withDbRetry } from "@/lib/db";
 import { getEmployees } from "@/app/actions/employee";
 import { getTodayCleaningRecords, getCleanerHistory } from "@/app/actions/cleaner";
 import CleanerClient from "./CleanerClient";
@@ -5,11 +6,13 @@ import CleanerClient from "./CleanerClient";
 export const dynamic = "force-dynamic";
 
 export default async function CleanersPage() {
-  const [employees, records, historyRecords] = await Promise.all([
-    getEmployees(),
-    getTodayCleaningRecords(),
-    getCleanerHistory()
-  ]);
+  const [employees, records, historyRecords] = await withDbRetry(() =>
+    Promise.all([
+      getEmployees(),
+      getTodayCleaningRecords(),
+      getCleanerHistory(),
+    ]),
+  );
 
   // We only want active cleaners
   const activeCleaners = employees.filter(e => e.isActive && e.type === "CLEANER");

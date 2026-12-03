@@ -1,3 +1,4 @@
+import { withDbRetry } from "@/lib/db";
 import { getEmployees } from "@/app/actions/employee";
 import { getTodayAttendance, getAttendanceHistory } from "@/app/actions/attendance";
 import AttendanceClient from "./AttendanceClient";
@@ -5,11 +6,13 @@ import AttendanceClient from "./AttendanceClient";
 export const dynamic = "force-dynamic";
 
 export default async function AttendancePage() {
-  const [employees, attendance, historyRecords] = await Promise.all([
-    getEmployees(),
-    getTodayAttendance(),
-    getAttendanceHistory()
-  ]);
+  const [employees, attendance, historyRecords] = await withDbRetry(() =>
+    Promise.all([
+      getEmployees(),
+      getTodayAttendance(),
+      getAttendanceHistory(),
+    ]),
+  );
 
   // We only want active regular employees for the attendance list
   const activeRegulars = employees.filter(e => e.isActive && e.type === "REGULAR");
@@ -26,6 +29,7 @@ export default async function AttendancePage() {
         employeeId: record.employeeId,
         checkIn: record.checkIn ? record.checkIn.toString() : null,
         checkOut: record.checkOut ? record.checkOut.toString() : null,
+        isAbsent: record.isAbsent ?? false,
       } : null,
     };
   });

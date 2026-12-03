@@ -1,0 +1,125 @@
+[
+  {
+    "id": "table.Preference",
+    "label": "Create table \"Preference\"",
+    "summary": "Creates table \"Preference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "Preference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"Preference\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Preference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"Preference\"",
+        "sql": "CREATE TABLE \"public\".\"Preference\" (\n  \"createdAt\" timestamptz DEFAULT (now()) NOT NULL,\n  \"employeeId\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"sugar\" int4 DEFAULT 1 NOT NULL,\n  \"teaOrBlackCoffee\" text DEFAULT 'tea' NOT NULL,\n  \"updatedAt\" timestamptz NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"Preference\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"Preference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.Preference.Preference_employeeId_key",
+    "label": "Add unique constraint on \"Preference\" (employeeId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "Preference_employeeId_key",
+        "table": "Preference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"Preference_employeeId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Preference_employeeId_key",
+          "public",
+          "\"public\".\"Preference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"Preference_employeeId_key\"",
+        "sql": "ALTER TABLE \"public\".\"Preference\" ADD CONSTRAINT \"Preference_employeeId_key\" UNIQUE (\"employeeId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"Preference_employeeId_key\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Preference_employeeId_key",
+          "public",
+          "\"public\".\"Preference\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.Preference.Preference_employeeId_fkey",
+    "label": "Add foreign key \"Preference_employeeId_fkey\" on \"Preference\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "Preference_employeeId_fkey",
+        "table": "Preference"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"Preference_employeeId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Preference_employeeId_fkey",
+          "public",
+          "\"public\".\"Preference\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"Preference_employeeId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"Preference\"\nADD CONSTRAINT \"Preference_employeeId_fkey\"\nFOREIGN KEY (\"employeeId\")\nREFERENCES \"public\".\"Employee\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"Preference_employeeId_fkey\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "Preference_employeeId_fkey",
+          "public",
+          "\"public\".\"Preference\""
+        ]
+      }
+    ]
+  }
+]

@@ -3,13 +3,14 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, CalendarCheck, Sparkles, Menu, Settings, FileSpreadsheet, LogIn, LogOut } from "lucide-react";
+import { LayoutDashboard, Users, CalendarCheck, Sparkles, Menu, Settings, FileSpreadsheet, LogIn, LogOut, Coffee } from "lucide-react";
 import { useState } from "react";
 import { signIn, signOut } from "next-auth/react";
 
 const navigation = [
   { name: "Dashboard", href: "/", icon: LayoutDashboard },
   { name: "Employees", href: "/employees", icon: Users },
+  { name: "Tea & Coffee", href: "/preferences", icon: Coffee },
   { name: "Attendance", href: "/attendance", icon: CalendarCheck },
   { name: "Cleaners", href: "/cleaners", icon: Sparkles },
   { name: "Overall Report", href: "/reports", icon: FileSpreadsheet },

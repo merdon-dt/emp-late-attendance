@@ -15,6 +15,10 @@
     "Employee": {
       "model": "Employee",
       "namespace": "public"
+    },
+    "Preference": {
+      "model": "Preference",
+      "namespace": "public"
     }
   },
   "domain": {
@@ -80,6 +84,13 @@
                   "kind": "scalar"
                 }
               },
+              "isAbsent": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -125,6 +136,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "isAbsent": {
+                  "column": "isAbsent"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -367,6 +381,22 @@
                   "model": "CleaningRecord",
                   "namespace": "public"
                 }
+              },
+              "preference": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "employeeId"
+                  ]
+                },
+                "to": {
+                  "model": "Preference",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -398,6 +428,94 @@
               },
               "namespaceId": "public",
               "table": "Employee"
+            }
+          },
+          "Preference": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              },
+              "employeeId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sugar": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "teaOrBlackCoffee": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "employee": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "employeeId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Employee",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "employeeId": {
+                  "column": "employeeId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "sugar": {
+                  "column": "sugar"
+                },
+                "teaOrBlackCoffee": {
+                  "column": "teaOrBlackCoffee"
+                },
+                "updatedAt": {
+                  "column": "updatedAt"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Preference"
             }
           }
         }
@@ -443,6 +561,15 @@
                 "id": {
                   "codecId": "pg/text@1",
                   "nativeType": "text",
+                  "nullable": false
+                },
+                "isAbsent": {
+                  "codecId": "pg/bool@1",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nativeType": "bool",
                   "nullable": false
                 },
                 "updatedAt": {
@@ -720,6 +847,76 @@
                   ]
                 }
               ]
+            },
+            "Preference": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                },
+                "employeeId": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "sugar": {
+                  "codecId": "pg/int4@1",
+                  "nativeType": "int4",
+                  "nullable": false
+                },
+                "teaOrBlackCoffee": {
+                  "codecId": "pg/text@1",
+                  "nativeType": "text",
+                  "nullable": false
+                },
+                "updatedAt": {
+                  "codecId": "pg/timestamptz-temporal@1",
+                  "nativeType": "timestamptz",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "employeeId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Preference"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Employee"
+                  }
+                }
+              ],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "employeeId"
+                  ]
+                }
+              ]
             }
           },
           "valueSet": {
@@ -736,10 +933,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "80767be9ea8498343a752fc7e2c13c7a7e65e571bd729566e080c852ea630d70"
+    "storageHash": "e68f1f9691ae7807ce94df43df1ddfbbb1209f7e33be5ad3891315ad666f3ef6"
   },
   "execution": {
-    "executionHash": "47c6a86caa36d7c85081bafaeed2622033bd189dee20415b087d9add504e9533",
+    "executionHash": "f7f6f9c2b828512da868cb719baecdc26a1518b20324e86095f6f39c2debe422",
     "mutations": {
       "defaults": [
         {
@@ -816,6 +1013,32 @@
           },
           "ref": {
             "entry": "Employee",
+            "field": "updatedAt",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv4",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Preference",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "instantNow",
+            "kind": "generator"
+          },
+          "onUpdate": {
+            "id": "instantNow",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Preference",
             "field": "updatedAt",
             "namespace": "public"
           }
